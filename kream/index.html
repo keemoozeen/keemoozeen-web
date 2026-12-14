@@ -1384,12 +1384,12 @@ function shelf(){
 }
 /* shop front, built like a label's home page: hero, brands row, a colour block, the merch grid, a chrome sign-off */
 function secHead(t,href){return `<div class="xh"><h2>${t}</h2>${href?`<a href="${href}" aria-label="${t}">→</a>`:""}</div>`}
-const SPC={"a1": "#ede816", "app": "#ede816", "film": "#e4e11b", "book": "#d9dc1c", "s01": "#f5ee2a", "s02": "#34e3ff", "ugmfilm": "#52b1ea", "bbzine": "#e8423f"};
+const SPC={"smokeposter": "#d6d6d4", "a1": "#ede816", "app": "#ede816", "film": "#e4e11b", "book": "#d9dc1c", "s01": "#f5ee2a", "s02": "#34e3ff", "ugmfilm": "#52b1ea", "bbzine": "#e8423f"};
 function workMode(){try{return localStorage.getItem("nk-work")||"space"}catch(e){return "space"}}
 function setWorkMode(m){try{localStorage.setItem("nk-work",m)}catch(e){}}
 const SPEC={"smokeposter": {"s": ["Poster, web interaction", "포스터, 웹 인터랙션"], "t": "Claude"}, "a1": {"s": ["A1, thermal receipt roll", "A1, 감열 영수증 롤"], "t": "Illustrator, Claude"}, "app": {"s": ["iOS, Flutter", "iOS, Flutter"], "t": "Illustrator, Claude"}, "film": {"s": ["0:29 loop", "0:29 루프"], "t": "Illustrator, Claude"}, "book": {"s": ["34 pages", "34쪽"], "t": "Illustrator, Claude"}, "s01": {"s": ["4 × A4, tiled to A2", "A4 4장, A2"], "t": "Illustrator"}, "s02": {"s": ["4 × A4, tiled to A2", "A4 4장, A2"], "t": "Illustrator"}, "ugmfilm": {"s": ["1:06, 16:9", "1:06, 16:9"], "t": "Runway"}, "lanechar": {"s": ["6 characters, front / side / back", "캐릭터 6종, 정면·측면·후면"], "t": "Illustrator, Claude, Runway"}, "laneintro": {"s": ["0:15, 16:9", "0:15, 16:9"], "t": "Illustrator, Claude, Runway"}, "lanejudge": {"s": ["1:01, 16:9", "1:01, 16:9"], "t": "Illustrator, Claude, Runway"}, "bbzine": {"s": ["A4 landscape, 14 pages", "A4 가로, 14쪽"], "t": "InDesign"}};
 const specLine=p=>{const x=SPEC[p.id];return x?[L(x.s),x.t].filter(Boolean).join(" · "):L(p.fmt)};
-const SPL={a1:[.17,.32,1.1,-5],app:[.52,.30,1.0,0],film:[.80,.30,1.0,3],book:[.73,.62,.9,-6],s01:[.10,.70,1.0,4],s02:[.90,.72,1.0,-3],ugmfilm:[.34,.22,.95,-2],bbzine:[.53,.74,1.0,2],lanechar:[.88,.50,1.25,4],laneintro:[.22,.86,1.0,-3],lanejudge:[.70,.88,1.0,3]};
+const SPL={smokeposter:[.34,.53,1.0,-4],a1:[.17,.32,1.1,-5],app:[.52,.30,1.0,0],film:[.80,.30,1.0,3],book:[.73,.62,.9,-6],s01:[.10,.70,1.0,4],s02:[.90,.72,1.0,-3],ugmfilm:[.34,.22,.95,-2],bbzine:[.53,.74,1.0,2],lanechar:[.88,.50,1.25,4],laneintro:[.22,.86,1.0,-3],lanejudge:[.70,.88,1.0,3]};
 function spaceView(){
   const en=lang==="en";
   const items=PRODUCTS.filter(p=>OBJ[p.id]);
@@ -1576,7 +1576,7 @@ function brandPage(b){
   </div>`;
 }
 /* ---------- desk: the shelf doesn't have to be a grid ---------- */
-const OBJ={smokeposter:{src:"../works/smoke/o_poster.webp",w:12,x:60,y:62,r:-4},a1:{src:P+"p/o_a1.webp",w:22,x:8,y:10,r:-6},strip:{src:P+"p/o_strip.webp",w:7.5,x:34,y:4,r:4},app:{src:P+"p/o_app.webp",w:11,x:47,y:16,r:-9},film:{src:P+"p/o_film.webp",w:27,x:63,y:8,r:3},book:{src:P+"p/o_book.webp",w:15,x:46,y:44,r:12},s01:{src:Q2+"p/o_s01.webp",w:16,x:20,y:50,r:-4},s02:{src:Q2+"p/o_s02.webp",w:16,x:70,y:48,r:5},ugmfilm:{src:"../works/ugm/p/o_film.webp",w:24,x:40,y:60,r:-3},bbzine:{src:"../works/bbr/p/o_zine.webp",w:24,x:8,y:60,r:2},lanechar:{src:"../works/lane/p/o_char.webp",w:17,x:78,y:66,r:-4},laneintro:{src:"../works/lane/p/o_intro.webp",w:22,x:76,y:26,r:3},lanejudge:{src:"../works/lane/p/o_judge.webp",w:22,x:22,y:28,r:-3}};
+const OBJ={smokeposter:{src:"../works/smoke/o_poster.webp",w:11,x:30,y:40,r:-5},a1:{src:P+"p/o_a1.webp",w:22,x:8,y:10,r:-6},strip:{src:P+"p/o_strip.webp",w:7.5,x:34,y:4,r:4},app:{src:P+"p/o_app.webp",w:11,x:47,y:16,r:-9},film:{src:P+"p/o_film.webp",w:27,x:63,y:8,r:3},book:{src:P+"p/o_book.webp",w:15,x:46,y:44,r:12},s01:{src:Q2+"p/o_s01.webp",w:16,x:20,y:50,r:-4},s02:{src:Q2+"p/o_s02.webp",w:16,x:70,y:48,r:5},ugmfilm:{src:"../works/ugm/p/o_film.webp",w:24,x:40,y:60,r:-3},bbzine:{src:"../works/bbr/p/o_zine.webp",w:24,x:8,y:60,r:2},lanechar:{src:"../works/lane/p/o_char.webp",w:17,x:78,y:66,r:-4},laneintro:{src:"../works/lane/p/o_intro.webp",w:22,x:76,y:26,r:3},lanejudge:{src:"../works/lane/p/o_judge.webp",w:22,x:22,y:28,r:-3}};
 let mode="desk",pos={};
 try{pos=JSON.parse(localStorage.getItem("nk-desk")||"{}")}catch(e){pos={}}
 try{const m=localStorage.getItem("nk-mode");if(m==="grid"||m==="desk")mode=m}catch(e){}

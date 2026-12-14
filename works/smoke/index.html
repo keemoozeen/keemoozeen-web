@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AND JUST ME!</title>
+<meta name="claude:search" content="An interactive anti-smoking poster on grey paper listing the people around a smoker. Clicking the photo of the smoker releases a puff of smoke and burns one line of text at a time from the bottom up, with orange flame streaks and black soot rising like smoke. When every line is gone only AND JUST ME! remains; another click restores the poster.">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{display:block;height:94vh;width:auto;max-width:94vw;object-fit:contain}
+</style>
+</head>
+<body>
+<canvas id="c" width="1320" height="1869"></canvas>
+<script>
+(() => {
+const W = 1320, H = 1869;
+const PHOTO = {x0: 918, y0: 1361, x1: 1188, y1: 1695};
+const TIP = {x: 982, y: 1543};
+// burn order: bottom → top. [y0, y1, x0, x1]
+const GROUPS = [
+  [1110,1308,320,1000], [952,1030,225,800], [828,898,110,690], [716,780,240,1015],
+  [605,664,540,915], [433,557,295,830], [257,378,350,1040], [186,232,405,760], [91,137,245,858]
+];
+const PAD = 10, AMP = 16;
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+const orig = new Image(), clean = new Image();
+let loaded = 0;
+orig.onload = clean.onload = () => { if (++loaded === 2) init(); };
+orig.src = 'poster.jpg'; clean.src = 'clean.jpg';
+
+let base, bctx, inkO, inkK, inkY, heat, hctx, soot, sctx, tmp, tctx, resi, rctx, glow, gctx, stain, stx;
+const HW = W / 2, HH = H / 2, BAND = 6;
+
+function init() {
+  base = mk(W, H); bctx = base.getContext('2d'); bctx.drawImage(orig, 0, 0);
+  // ink colour layers, derived from the poster's dark pixels
+  const src = mk(W, H), s = src.getContext('2d'); s.drawImage(orig, 0, 0);
+  let d;
+  try { d = s.getImageData(0, 0, W, H); } catch (e) { d = null; }
+  inkO = mk(W, H); inkK = mk(W, H); inkY = mk(W, H);
+  if (d) {
+    const o = new ImageData(W, H), k = new ImageData(W, H), yy = new ImageData(W, H);
+    const p = d.data, po = o.data, pk = k.data, py = yy.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const g = (p[i] + p[i+1] + p[i+2]) / 3;
+      const sat = Math.max(p[i],p[i+1],p[i+2]) - Math.min(p[i],p[i+1],p[i+2]);
+      let a = (175 - g) / 110; a = a < 0 ? 0 : a > 1 ? 1 : a;
+      if (sat > 30) a = 0;
+      po[i] = 255; po[i+1] = 78; po[i+2] = 0; po[i+3] = a * 255;
+      pk[i] = 12; pk[i+1] = 4; pk[i+2] = 0; pk[i+3] = a * 255;
+      py[i] = 255; py[i+1] = 186; py[i+2] = 20; py[i+3] = a * 255;
+    }
+    inkO.getContext('2d').putImageData(o, 0, 0);
+    inkK.getContext('2d').putImageData(k, 0, 0);
+    inkY.getContext('2d').putImageData(yy, 0, 0);
+  }
+  heat = mk(HW, HH); hctx = heat.getContext('2d');
+  soot = mk(HW, HH); sctx = soot.getContext('2d');
+  tmp = mk(HW, HH); tctx = tmp.getContext('2d');
+  resi = mk(HW, HH); rctx = resi.getContext('2d');
+  glow = mk(HW, HH); gctx = glow.getContext('2d');
+  stain = mk(HW, HH); stx = stain.getContext('2d');
+  for (const g of [ctx, hctx, sctx, rctx, tctx, gctx, stx]) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; }
+  noiseHard = makeNoise(1.6, 0.3); noiseSoft = makeNoise(1.0, 0.65);
+  requestAnimationFrame(loop);
+}
+
+// soft fractal noise, stretched tall so it reads as rising smoke / heat haze.
+// Used as an alpha mask that drifts upward and breaks the streaks apart.
+let noiseHard, noiseSoft, mscr, mctx, fr, fctx;
+function makeNoise(contrast, floor) {
+  const c = mk(HW, HH), g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, HW, HH);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  for (const [gw, gh, al] of [[22, 5, 0.6], [44, 10, 0.45], [90, 22, 0.35], [180, 46, 0.25], [330, 110, 0.18]]) {
+    const r = mk(gw, gh), rg = r.getContext('2d'), id = rg.createImageData(gw, gh);
+    for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i+1] = id.data[i+2] = v; id.data[i+3] = 255; }
+    rg.putImageData(id, 0, 0);
+    g.globalAlpha = al; g.drawImage(r, 0, 0, HW, HH);
+  }
+  const d = g.getImageData(0, 0, HW, HH), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    let v = (p[i] - 128) / 128 * contrast + 0.5; v = v < 0 ? 0 : v > 1 ? 1 : v;
+    v = floor + (1 - floor) * v * v * (3 - 2 * v);
+    p[i] = p[i+1] = p[i+2] = 0; p[i+3] = v * 255;
+  }
+  g.putImageData(d, 0, 0); return c;
+}
+
+// blur a half-res buffer at half res (cheap), then lay it over the poster
+function layer(buf, filt, op, alpha, mask, speed = 1) {
+  gctx.clearRect(0, 0, HW, HH); gctx.filter = filt; gctx.drawImage(buf, 0, 0); gctx.filter = 'none';
+  if (mask) {   // eat the layer away with drifting noise
+    const off = (performance.now() / 1000 * 9 * speed) % HH, sx = Math.sin(performance.now() / 5000 * speed) * 6;
+    if (!mscr) { mscr = mk(HW, HH); mctx = mscr.getContext('2d'); }
+    mctx.clearRect(0, 0, HW, HH);
+    mctx.drawImage(mask, sx, -off); mctx.drawImage(mask, sx, HH - off);
+    mctx.drawImage(mask, sx - HW, -off); mctx.drawImage(mask, sx - HW, HH - off);
+    mctx.drawImage(mask, sx + HW, -off); mctx.drawImage(mask, sx + HW, HH - off);
+    gctx.globalCompositeOperation = 'destination-in';
+    gctx.drawImage(mscr, 0, 0);
+    gctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = alpha; ctx.drawImage(glow, 0, 0, W, H);
+}
+// one flame tongue: the burning slice stretched straight up.
+// Only a few tongues (a.bend) curve, and only slightly.
+const SEG = 16; let TAPER = 1.1;
+function streak(c, ink, a, x, fy, sl, L, w, ww, t, grow = -0.5, ox = 0, oy = 0) {
+  const b = 0, A = c.globalAlpha;
+  for (let j = 0; j < SEG; j++) {
+    const u0 = j / SEG, u1 = (j + 1) / SEG, um = (u0 + u1) / 2;
+    const dx = b ? b * L * um * um * (1 + 0.25 * Math.sin(t * a.ws + j * 0.4 + a.ph[5])) : 0;
+    const sy = fy - sl * u1, sh = sl / SEG;
+    c.globalAlpha = Math.min(1, A * 1.25 * Math.pow(1 - u0, TAPER));
+    const wd = w * ww * (1 + grow * um);
+    c.drawImage(ink, x - ox, sy - oy, w, sh + 0.6, (x + dx) / 2 + (w * ww - wd) / 2, (fy - L * u1) / 2, wd, (L / SEG) / 2 + 0.6);
+  }
+  c.globalAlpha = A;
+}
+// ---- burn state
+let next = 0, active = null, restoring = null, idleFrames = 0;
+const queue = [];
+
+function startBurn(i) {
+  const [y0, y1, x0, x1] = GROUPS[i];
+  const h = y1 - y0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ph = Array.from({length: 6}, () => Math.random() * 6.283);
+  active = {i, y0, y1, x0, x1, t: 0, dur: rnd(5.5, 7.5) + h * 0.02, ph,
+            amp: rnd(8, 30),                       // how ragged the burning edge is
+            f: [rnd(0.008, 0.03), rnd(0.04, 0.09), rnd(0.12, 0.25)],
+            tilt: rnd(-0.35, 0.35),                // fire catches from the left or right first
+            Lb: rnd(40, 80), Ls: rnd(200, 420), Lp: rnd(1.2, 2.6), // streak length / spikiness
+            sw: rnd(2, 4) | 0, sl: rnd(10, 24),
+            ease: rnd(0.92, 1.08),                 // starts slow & speeds up, or the reverse
+            ws: rnd(0.4, 0.9),
+            bend: (() => { const dir = Math.random() < 0.5 ? -1 : 1, p = rnd(0.03, 0.09), m = new Float32Array(W); let k = 0, v = 0;
+              for (let x = 0; x < W; x++) { if (k <= 0) { k = 4 + Math.random() * 10; v = Math.random() < p ? dir * rnd(0.06, 0.16) : 0; } k--; m[x] = v; } return m; })(),
+            jitter: Float32Array.from({length: W}, () => Math.random())};
+  buildChar(active, rnd);
+  // A few spikes, unevenly spaced, mostly small with the odd tall one.
+  const sp = [], gap = rnd(18, 42);
+  for (let x = x0 - PAD + Math.random() * gap; x < x1 + PAD; x += gap * rnd(0.35, 1.9)) {
+    sp.push({cx: x, hw: rnd(3, 11), h: active.Ls * (0.15 + 0.85 * Math.pow(Math.random(), 1.7)) * rnd(0.6, 1.5),
+             lean: rnd(-0.6, 0.6), rate: rnd(0.15, 0.7), ph: Math.random() * 6.28, born: rnd(0, 0.5)});
+  }
+  active.spikes = sp;
+  active.base = rnd(16, 40); active.band = rnd(85, 160); active.sk = rnd(0.02, 0.045); active.sc = rnd(3, 7);
+  active.hs = rnd(28, 75); active.knots = Float32Array.from({length: 97}, () => Math.random());
+}
+// flame height at column x: a low, uneven base plus a handful of spikes that slowly swell and shrink
+// 1D value noise on this burn's own random knots
+function vn1(a, u) {
+  const i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f), k = a.knots, n = k.length;
+  const v0 = k[((i % n) + n) % n], v1 = k[(((i + 1) % n) + n) % n];
+  return v0 + (v1 - v0) * s;
+}
+// band height: jumbled — big uneven humps and dips, shifting slowly
+function bandLen(a, x, t) {
+  const u = (x - a.x0) / a.hs;
+  const v = 0.65 * vn1(a, u + t * 0.05) + 0.35 * vn1(a, u * 2.7 + 17 - t * 0.08);
+  return a.band * (0.2 + 1.2 * Math.pow(v, 1.3));
+}
+function flameLen(a, x, t) {
+  const p = a.t / a.dur;
+  let L = a.base * (0.6 + 0.8 * a.jitter[x | 0] * a.jitter[(x * 7 | 0) % W]);
+  for (const s of a.spikes) {
+    const d = (x - s.cx) / s.hw;
+    if (d < -1 || d > 1) continue;
+    const prof = Math.pow(Math.cos(d * Math.PI / 2), 2 + 2 * Math.abs(s.lean + d * 0.3));
+    const life = Math.max(0, Math.min(1, (p - s.born * 0.6) * 4));
+    L += s.h * prof * life * (0.55 + 0.45 * Math.sin(t * s.rate * 3 + s.ph));
+  }
+  return L;
+}
+
+// Char map for this burn: blur the letters, then threshold with low-frequency noise.
+// Where the threshold is low, neighbouring letters fuse into one bigger black blob;
+// where it is high they stay apart. Different every click.
+function buildChar(a, rnd) {
+  const m = 34, ox = Math.max(0, a.x0 - PAD - m), oy = Math.max(0, a.y0 - PAD - m);
+  const w = Math.min(W, a.x1 + PAD + m) - ox, h = Math.min(H, a.y1 + PAD + m) - oy;
+  const c = mk(w, h), g = c.getContext('2d');
+  g.filter = `blur(${rnd(5, 11).toFixed(1)}px)`; g.drawImage(inkK, ox, oy, w, h, 0, 0, w, h); g.filter = 'none';
+  const bl = g.getImageData(0, 0, w, h).data;
+  g.clearRect(0, 0, w, h); g.drawImage(inkK, ox, oy, w, h, 0, 0, w, h);
+  const id = g.getImageData(0, 0, w, h), p = id.data;
+  const sc = rnd(22, 60), lo = rnd(0.04, 0.12), hi = rnd(0.35, 0.6);
+  const grid = new Map(), hash = (i, j) => { const k = i * 73856093 ^ j * 19349663; let v = grid.get(k); if (v === undefined) { v = Math.random(); grid.set(k, v); } return v; };
+  const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a0 = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * sx, a1 = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx; return a0 + (a1 - a0) * sy; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    const n = 0.65 * vn(x / sc, y / (sc * 0.6)) + 0.35 * vn(x / (sc * 0.4), y / (sc * 0.3));
+    const t = lo + (hi - lo) * n;
+    let v = (bl[i + 3] / 255 - t) / 0.07; v = v < 0 ? 0 : v > 1 ? 1 : v;
+    const al = Math.max(p[i + 3] / 255, v * (0.75 + 0.25 * n));
+    p[i] = 30; p[i + 1] = 10; p[i + 2] = 56; p[i + 3] = al * 255;
+  }
+  g.putImageData(id, 0, 0);
+  const o = mk(w, h), og = o.getContext('2d');      // orange version of the same blobs
+  og.drawImage(c, 0, 0); og.globalCompositeOperation = 'source-in'; og.fillStyle = 'rgb(255,78,0)'; og.fillRect(0, 0, w, h);
+  const f = mk(w, h), fg = f.getContext('2d');      // cool blue fringe at the char edge
+  fg.drawImage(c, 0, 0); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = 'rgb(90,150,255)'; fg.fillRect(0, 0, w, h);
+  a.ck = c; a.co = o; a.cf = f; a.cx = ox; a.cy = oy;
+}
+function front(a, x, p) {
+  const n = Math.sin(x * a.f[0] + a.ph[0]) * 0.5 + Math.sin(x * a.f[1] + a.ph[1]) * 0.3 + Math.sin(x * a.f[2] + a.ph[2]) * 0.2;
+  const u = (x - a.x0) / Math.max(1, a.x1 - a.x0) - 0.5;
+  const tl = a.tilt * (a.y1 - a.y0 + 40);
+  const top = a.y0 - PAD - a.amp - Math.abs(tl) / 2, bot = a.y1 + PAD + a.amp + Math.abs(tl) / 2;
+  const lobe = a.sc * Math.pow(Math.abs(Math.sin(x * a.sk + a.ph[3])), 0.6);
+  return bot - Math.pow(p, a.ease) * (bot - top) + n * a.amp + u * tl - lobe;
+}
+function finishBurn(a) {
+  const {x0, y0, x1, y1} = a;
+  const rx = x0 - PAD - 4, ry = y0 - PAD - 4, rw = x1 - x0 + 2*PAD + 8, rh = y1 - y0 + 2*PAD + 8;
+  bctx.drawImage(clean, rx, ry, rw, rh, rx, ry, rw, rh);
+}
+
+// ---- cigarette smoke particles
+const puffs = [];
+function puff() {
+  for (let k = 0; k < 26; k++) puffs.push({
+    x: TIP.x + Math.random()*6, y: TIP.y + Math.random()*4,
+    vx: -10 - Math.random()*25, vy: -28 - Math.random()*40,
+    r: 4 + Math.random()*6, life: 0, max: 2.2 + Math.random()*1.6, delay: k * 0.025
+  });
+}
+
+cv.addEventListener('pointermove', e => { cv.style.cursor = hit(e) ? 'pointer' : 'default'; });
+cv.addEventListener('pointerdown', e => {
+  if (!hit(e) || !base) return;
+  puff();
+  if (next >= GROUPS.length) { // everything is gone → restore
+    if (!active && !queue.length) { restoring = {t: 0}; next = 0; }
+    return;
+  }
+  queue.push(next++);
+});
+function hit(e) {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  return x >= PHOTO.x0 && x <= PHOTO.x1 && y >= PHOTO.y0 && y <= PHOTO.y1;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!active && queue.length && !restoring) startBurn(queue.shift());
+
+  ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+  ctx.drawImage(base, 0, 0);
+
+  // restore animation (fade the original text back in)
+  if (restoring) {
+    restoring.t += dt;
+    stx.globalAlpha = 1; tctx.clearRect(0,0,HW,HH); tctx.globalAlpha = 0.9; tctx.drawImage(stain,0,0); stx.clearRect(0,0,HW,HH); stx.drawImage(tmp,0,0);
+    tctx.clearRect(0,0,HW,HH); tctx.globalAlpha = 0.9; tctx.drawImage(resi,0,0); rctx.clearRect(0,0,HW,HH); rctx.drawImage(tmp,0,0);
+    const k = Math.min(1, restoring.t / 1.4);
+    ctx.globalAlpha = k; ctx.drawImage(orig, 0, 0); ctx.globalAlpha = 1;
+    rctx.globalAlpha = 1; if (k >= 1) { bctx.drawImage(orig, 0, 0); restoring = null; }
+  }
+
+  // decay + rise of the smoke buffers
+  const fH = Math.pow(0.9, dt * 60), fS = Math.pow(0.9, dt * 60), rise = 0.45 * dt * 60;
+  const T = now / 1000;
+  for (const [c, cx, f, k] of [[heat, hctx, fH, 1], [soot, sctx, fS, 1.4]]) {
+    tctx.clearRect(0, 0, HW, HH); tctx.globalAlpha = f;
+    tctx.drawImage(c, k * 0.12 * Math.sin(T * 0.4) * dt * 60, -rise);
+    cx.clearRect(0, 0, HW, HH); cx.drawImage(tmp, 0, 0);
+  }
+
+  // lingering yellow afterglow: barely rises, fades slowly
+  {
+    tctx.clearRect(0, 0, HW, HH); tctx.globalAlpha = Math.pow(0.9993, dt * 60);
+    tctx.drawImage(resi, 0, -0.05 * dt * 60);
+    rctx.clearRect(0, 0, HW, HH); rctx.drawImage(tmp, 0, 0);
+  }
+
+  if (active) {
+    const a = active; a.t += dt;
+    const p = Math.min(1, a.t / a.dur);
+    const top = a.y0 - PAD;
+    // paper under the words
+    ctx.drawImage(clean, a.x0 - PAD, top, a.x1 - a.x0 + 2*PAD, a.y1 - a.y0 + 2*PAD,
+                         a.x0 - PAD, top, a.x1 - a.x0 + 2*PAD, a.y1 - a.y0 + 2*PAD);
+    // words that haven't burned yet (above the front)
+    for (let x = a.x0 - PAD; x < a.x1 + PAD; x += 2) {
+      const fy = Math.min(a.y1 + PAD, front(a, x, p));
+      if (fy > top) ctx.drawImage(orig, x, top, 2, fy - top, x, top, 2, fy - top);
+    }
+    // fire: the slice right at the front gets smeared upward into streaks
+    const tt = a.t;
+    rctx.globalAlpha = 0.08;
+    if (!fr) { fr = mk(HW, HH); fctx = fr.getContext('2d'); }
+    fctx.clearRect(0, 0, HW, HH);
+    for (let x = a.x0 - PAD; x < a.x1 + PAD; x += 2) {
+      const fy = front(a, x, p);
+      if (fy < top - 2 || fy > a.y1 + PAD + 2) continue;
+      const L = bandLen(a, x, tt), sl = a.sl, w = 2, j = a.jitter[x | 0];
+      const lobe = Math.pow(Math.abs(Math.sin(x * a.sk + a.ph[3])), 1.4);   // 1 at the middle of each scallop
+      // orange band, smeared upward, with fine striations from column-to-column alpha
+      hctx.globalAlpha = 0.6 + 0.4 * j; TAPER = 1.5;
+      streak(hctx, a.co, a, x, fy, sl * 1.4, L, w, 0.65, tt, 0, a.cx, a.cy);
+      streak(hctx, a.co, a, x, fy, sl * 1.4, L * 0.55, w, 0.65, tt, 0, a.cx, a.cy);
+      hctx.globalAlpha = 1; TAPER = 1.1;
+      // dark indigo lobes sitting right on the edge
+      sctx.globalAlpha = 0.55 + 0.45 * lobe;
+      streak(sctx, a.ck, a, x, fy, sl * 0.5, 6 + 12 * lobe, w, 0.6, tt, 0.6, a.cx, a.cy);
+      sctx.globalAlpha = 1;
+      // thin cool fringe just under the edge
+      fctx.globalAlpha = 0.3 + 0.5 * lobe;
+      fctx.drawImage(a.cf, x - a.cx, fy - sl * 0.4 - a.cy, w, sl * 0.4 + 2, x / 2, (fy - 2) / 2, 1.2, 3.5);
+      TAPER = 1.6; streak(rctx, inkY, a, x, fy, sl, L * 1.2, w, 0.6, tt); TAPER = 1.1;
+
+    }
+    rctx.globalAlpha = 1;
+    if (p >= 1) { finishBurn(a); active = null; }
+    idleFrames = 0;
+  } else idleFrames++;
+
+  // composite smoke & glow onto the poster
+  // afterglow underneath the live fire
+  ctx.save();
+  layer(resi, 'blur(6px)', 'multiply', 0.9, noiseSoft, 0.3);
+  layer(resi, 'blur(4px) brightness(1.3)', 'screen', 0.8, noiseSoft, 0.3);
+  ctx.restore();
+
+  if (idleFrames < 400) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    layer(heat, 'blur(9px)', 'multiply', 0.85);
+    layer(heat, 'blur(4px)', 'multiply', 0.9, noiseSoft, 0.5);
+    layer(heat, 'blur(1.6px)', 'multiply', 0.55);
+    layer(heat, 'blur(5px) hue-rotate(25deg) saturate(1.8) brightness(1.3)', 'screen', 0.8);
+    layer(soot, 'blur(3.5px)', 'multiply', 0.9);
+    layer(soot, 'blur(2px)', 'multiply', 0.85);
+    if (fr && active) layer(fr, 'blur(2px)', 'screen', 0.75);
+    ctx.restore();
+  }
+
+  // cigarette puffs
+  for (let k = puffs.length - 1; k >= 0; k--) {
+    const q = puffs[k];
+    if (q.delay > 0) { q.delay -= dt; continue; }
+    q.life += dt; if (q.life > q.max) { puffs.splice(k, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.99; q.r += 14 * dt;
+    const al = 0.22 * Math.sin(Math.PI * q.life / q.max);
+    const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r);
+    g.addColorStop(0, `rgba(235,235,232,${al})`); g.addColorStop(1, 'rgba(235,235,232,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
+  }
+  requestAnimationFrame(loop);
+}
+})();
+</script>
+</body>
+</html>

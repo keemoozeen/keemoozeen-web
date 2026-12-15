@@ -225,68 +225,6 @@ function finishBurn(a) {
   bctx.drawImage(clean, rx, ry, rw, rh, rx, ry, rw, rh);
 }
 
-// ---- flint sparks: one flick of a lighter just behind the photo's left edge, spraying up and to the left.
-// Drawn as light: additive streaks, a warm halo that tints the paper, and a white-hot core.
-const sparks = []; let flash = 0, sk = null, skx, tn = null, tnx;
-const ORG = {x: PHOTO.x0 + 18, y: TIP.y - 6};
-function sparkBurst() {
-  if (!sk) { sk = mk(W, H); skx = sk.getContext('2d'); tn = mk(W, H); tnx = tn.getContext('2d'); }
-  const R = (a, b) => a + Math.random() * (b - a);
-  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
-  for (let k = 0; k < 150; k++) {
-    const ang = -2.25 + gauss() * 0.75;                       // a cone opening up and to the left
-    const sp = Math.random() < 0.2 ? R(1800, 3000) : R(700, 1700);
-    sparks.push({x: ORG.x + R(-4, 4), y: ORG.y + R(-4, 4), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
-      life: 0, max: Math.random() < 0.3 ? R(0.35, 0.7) : R(0.12, 0.32), delay: Math.pow(Math.random(), 2) * 0.18,
-      w: R(1.3, 2.8), kink: Math.random() < 0.3 ? R(-0.5, 0.5) : 0, kt: R(0.3, 0.7), star: Math.random() < 0.22});
-  }
-  flash = 1;
-}
-function drawSparks(dt) {
-  if (!sparks.length && flash <= 0) return false;
-  skx.clearRect(0, 0, W, H); skx.globalCompositeOperation = 'lighter'; skx.lineCap = 'round';
-  if (flash > 0) {           // white-hot core where the flint strikes
-    const r = 140 * (0.6 + 0.4 * flash);
-    const g = skx.createRadialGradient(ORG.x, ORG.y, 0, ORG.x, ORG.y, r);
-    g.addColorStop(0, `rgba(255,255,245,${flash})`); g.addColorStop(0.25, `rgba(255,235,180,${0.8 * flash})`);
-    g.addColorStop(0.6, `rgba(255,170,70,${0.3 * flash})`); g.addColorStop(1, 'rgba(255,140,40,0)');
-    skx.fillStyle = g; skx.fillRect(ORG.x - r, ORG.y - r, r * 2, r * 2);
-    flash -= dt * 3;
-  }
-  for (let k = sparks.length - 1; k >= 0; k--) {
-    const q = sparks[k];
-    if (q.delay > 0) { q.delay -= dt; continue; }
-    q.life += dt; if (q.life > q.max) { sparks.splice(k, 1); continue; }
-    if (q.kink && q.life > q.kt * q.max) { const c = Math.cos(q.kink), s2 = Math.sin(q.kink), vx = q.vx * c - q.vy * s2; q.vy = q.vx * s2 + q.vy * c; q.vx = vx; q.kink = 0; }
-    q.vx *= Math.pow(0.15, dt); q.vy = q.vy * Math.pow(0.15, dt) + 380 * dt;
-    q.x += q.vx * dt; q.y += q.vy * dt;
-    const u = q.life / q.max, al = u < 0.15 ? u / 0.15 : 1 - Math.pow((u - 0.15) / 0.85, 1.5);
-    // motion-blurred streak: dim orange tail -> white head
-    const tl = 0.05, tx = q.x - q.vx * tl, ty = q.y - q.vy * tl;
-    const gr = skx.createLinearGradient(tx, ty, q.x, q.y);
-    gr.addColorStop(0, 'rgba(255,120,30,0)'); gr.addColorStop(0.6, `rgba(255,200,120,${0.7 * al})`); gr.addColorStop(1, `rgba(255,252,235,${al})`);
-    skx.strokeStyle = gr; skx.lineWidth = q.w;
-    skx.beginPath(); skx.moveTo(tx, ty); skx.lineTo(q.x, q.y); skx.stroke();
-    if (q.star && u > 0.55) {        // a hot fleck flaring at the end
-      const f = (1 - u) * 2.2 * al, L = 10 + 12 * f;
-      skx.strokeStyle = `rgba(255,248,225,${f})`; skx.lineWidth = 0.9;
-      skx.beginPath(); skx.moveTo(q.x - L, q.y); skx.lineTo(q.x + L, q.y); skx.moveTo(q.x, q.y - L); skx.lineTo(q.x, q.y + L); skx.stroke();
-      const g = skx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 7); g.addColorStop(0, `rgba(255,250,230,${f})`); g.addColorStop(1, 'rgba(255,250,230,0)');
-      skx.fillStyle = g; skx.fillRect(q.x - 7, q.y - 7, 14, 14);
-    }
-  }
-  // warm cast of light on the paper (tinted, wide), then the glow, then the sharp streaks
-  tnx.globalCompositeOperation = 'source-over'; tnx.clearRect(0, 0, W, H); tnx.drawImage(sk, 0, 0);
-  tnx.globalCompositeOperation = 'source-in'; tnx.fillStyle = 'rgb(235,100,20)'; tnx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.9; ctx.filter = 'blur(18px)'; ctx.drawImage(tn, 0, 0); ctx.drawImage(tn, 0, 0);
-  ctx.globalAlpha = 0.8; ctx.filter = 'blur(3px)'; ctx.drawImage(tn, 0, 0);
-  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.9; ctx.filter = 'blur(3px)'; ctx.drawImage(sk, 0, 0);
-  ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.drawImage(sk, 0, 0); ctx.drawImage(sk, 0, 0);
-  ctx.restore();
-  return true;
-}
-
 // ---- cigarette smoke particles
 const puffs = [];
 function puff() {
@@ -301,7 +239,6 @@ cv.addEventListener('pointermove', e => { cv.style.cursor = hit(e) ? 'pointer' :
 cv.addEventListener('pointerdown', e => {
   if (!hit(e) || !base) return;
   puff();
-  if (next === 0 && !restoring) sparkBurst();
   if (next >= GROUPS.length) { // everything is gone → restore
     if (!active && !queue.length) { restoring = {t: 0}; next = 0; }
     return;
@@ -410,9 +347,6 @@ function loop(now) {
     if (fr && active) layer(fr, 'blur(2px)', 'screen', 0.75);
     ctx.restore();
   }
-
-  // sparks fly out from behind the photo, then the photo goes back on top
-  if (drawSparks(dt)) ctx.drawImage(orig, PHOTO.x0, PHOTO.y0, PHOTO.x1 - PHOTO.x0, PHOTO.y1 - PHOTO.y0, PHOTO.x0, PHOTO.y0, PHOTO.x1 - PHOTO.x0, PHOTO.y1 - PHOTO.y0);
 
   // cigarette puffs
   for (let k = puffs.length - 1; k >= 0; k--) {

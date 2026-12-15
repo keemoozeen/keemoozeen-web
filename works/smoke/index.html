@@ -225,69 +225,64 @@ function finishBurn(a) {
   bctx.drawImage(clean, rx, ry, rw, rh, rx, ry, rw, rh);
 }
 
-// ---- flint sparks: thin crackling lines that burst from behind the photo, on the first click of each round
-const sparks = []; let flash = 0;
+// ---- flint sparks: one flick of a lighter just behind the photo's left edge, spraying up and to the left.
+// Drawn as light: additive streaks, a warm halo that tints the paper, and a white-hot core.
+const sparks = []; let flash = 0, sk = null, skx, tn = null, tnx;
+const ORG = {x: PHOTO.x0 + 18, y: TIP.y - 6};
 function sparkBurst() {
-  const cx = (PHOTO.x0 + PHOTO.x1) / 2, cy = (PHOTO.y0 + PHOTO.y1) / 2;
-  const hw = (PHOTO.x1 - PHOTO.x0) / 2, hh = (PHOTO.y1 - PHOTO.y0) / 2;
+  if (!sk) { sk = mk(W, H); skx = sk.getContext('2d'); tn = mk(W, H); tnx = tn.getContext('2d'); }
   const R = (a, b) => a + Math.random() * (b - a);
-  for (let k = 0; k < 170; k++) {
-    let ang = Math.random() * 6.283;
-    const c = Math.cos(ang), sn = Math.sin(ang);
-    const t = Math.min(hw / Math.abs(c || 1e-6), hh / Math.abs(sn || 1e-6)) * R(0.8, 0.98);
-    let x = cx + c * t, y = cy + sn * t;
-    // mostly short, a few long
-    const len = Math.random() < 0.18 ? R(220, 420) : R(40, 190);
-    const pts = [[x, y]], n = 3 + (Math.random() * 4 | 0);
-    for (let m = 0; m < n; m++) {
-      ang += Math.random() < 0.2 ? R(-0.7, 0.7) : R(-0.18, 0.18);
-      x += Math.cos(ang) * len / n; y += Math.sin(ang) * len / n; pts.push([x, y]);
-    }
-    let br = null;
-    if (Math.random() < 0.35) {           // a little fork near the tip
-      const b0 = pts[Math.max(1, n - 1)], ba = ang + R(-0.9, 0.9), bl = len * R(0.15, 0.35);
-      br = [b0, [b0[0] + Math.cos(ba) * bl, b0[1] + Math.sin(ba) * bl]];
-    }
-    sparks.push({pts, br, len, life: 0, delay: R(0, 0.1), grow: R(0.06, 0.16), hold: R(0.05, 0.2), fade: R(0.2, 0.45), w: R(0.9, 2)});
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  for (let k = 0; k < 150; k++) {
+    const ang = -2.25 + gauss() * 0.75;                       // a cone opening up and to the left
+    const sp = Math.random() < 0.2 ? R(1800, 3000) : R(700, 1700);
+    sparks.push({x: ORG.x + R(-4, 4), y: ORG.y + R(-4, 4), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      life: 0, max: Math.random() < 0.3 ? R(0.35, 0.7) : R(0.12, 0.32), delay: Math.pow(Math.random(), 2) * 0.18,
+      w: R(1.3, 2.8), kink: Math.random() < 0.3 ? R(-0.5, 0.5) : 0, kt: R(0.3, 0.7), star: Math.random() < 0.22});
   }
   flash = 1;
 }
-function pathPart(p, g) {      // draw the first g (0..1) of a polyline
-  const n = p.length - 1, f = g * n, k = Math.floor(f);
-  ctx.moveTo(p[0][0], p[0][1]);
-  for (let m = 1; m <= Math.min(k, n); m++) ctx.lineTo(p[m][0], p[m][1]);
-  if (k < n) { const a = p[k], b = p[k + 1], u = f - k; ctx.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); }
-}
 function drawSparks(dt) {
   if (!sparks.length && flash <= 0) return false;
-  const cx = (PHOTO.x0 + PHOTO.x1) / 2, cy = (PHOTO.y0 + PHOTO.y1) / 2;
-  ctx.save();
-  if (flash > 0) {           // white-hot bloom right behind the photo
-    const g = ctx.createRadialGradient(cx, cy, 80, cx, cy, 340);
-    g.addColorStop(0, `rgba(255,190,110,${0.55 * flash})`); g.addColorStop(1, 'rgba(255,190,110,0)');
-    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = g; ctx.fillRect(cx - 340, cy - 340, 680, 680);
-    const g2 = ctx.createRadialGradient(cx, cy, 60, cx, cy, 300);
-    g2.addColorStop(0, `rgba(255,250,235,${flash})`); g2.addColorStop(1, 'rgba(255,250,235,0)');
-    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g2; ctx.fillRect(cx - 300, cy - 300, 600, 600);
-    flash -= dt * 2;
+  skx.clearRect(0, 0, W, H); skx.globalCompositeOperation = 'lighter'; skx.lineCap = 'round';
+  if (flash > 0) {           // white-hot core where the flint strikes
+    const r = 140 * (0.6 + 0.4 * flash);
+    const g = skx.createRadialGradient(ORG.x, ORG.y, 0, ORG.x, ORG.y, r);
+    g.addColorStop(0, `rgba(255,255,245,${flash})`); g.addColorStop(0.25, `rgba(255,235,180,${0.8 * flash})`);
+    g.addColorStop(0.6, `rgba(255,170,70,${0.3 * flash})`); g.addColorStop(1, 'rgba(255,140,40,0)');
+    skx.fillStyle = g; skx.fillRect(ORG.x - r, ORG.y - r, r * 2, r * 2);
+    flash -= dt * 3;
   }
-  ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let k = sparks.length - 1; k >= 0; k--) {
     const q = sparks[k];
     if (q.delay > 0) { q.delay -= dt; continue; }
-    q.life += dt;
-    const end = q.grow + q.hold + q.fade;
-    if (q.life > end) { sparks.splice(k, 1); continue; }
-    const g = Math.min(1, q.life / q.grow);
-    const al = q.life < q.grow + q.hold ? 1 : 1 - (q.life - q.grow - q.hold) / q.fade;
-    // the line burns out from the root: once grown, its root end fades first
-    ctx.globalAlpha = al;
-    ctx.shadowColor = 'rgba(255,160,50,0.95)'; ctx.shadowBlur = 7;
-    ctx.strokeStyle = 'rgb(255,214,140)'; ctx.lineWidth = q.w;
-    ctx.beginPath(); pathPart(q.pts, g); if (q.br && g >= 1) { ctx.moveTo(q.br[0][0], q.br[0][1]); ctx.lineTo(q.br[1][0], q.br[1][1]); } ctx.stroke();
-    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgb(255,251,238)'; ctx.lineWidth = q.w * 0.5;
-    ctx.beginPath(); pathPart(q.pts, g); ctx.stroke();
+    q.life += dt; if (q.life > q.max) { sparks.splice(k, 1); continue; }
+    if (q.kink && q.life > q.kt * q.max) { const c = Math.cos(q.kink), s2 = Math.sin(q.kink), vx = q.vx * c - q.vy * s2; q.vy = q.vx * s2 + q.vy * c; q.vx = vx; q.kink = 0; }
+    q.vx *= Math.pow(0.15, dt); q.vy = q.vy * Math.pow(0.15, dt) + 380 * dt;
+    q.x += q.vx * dt; q.y += q.vy * dt;
+    const u = q.life / q.max, al = u < 0.15 ? u / 0.15 : 1 - Math.pow((u - 0.15) / 0.85, 1.5);
+    // motion-blurred streak: dim orange tail -> white head
+    const tl = 0.05, tx = q.x - q.vx * tl, ty = q.y - q.vy * tl;
+    const gr = skx.createLinearGradient(tx, ty, q.x, q.y);
+    gr.addColorStop(0, 'rgba(255,120,30,0)'); gr.addColorStop(0.6, `rgba(255,200,120,${0.7 * al})`); gr.addColorStop(1, `rgba(255,252,235,${al})`);
+    skx.strokeStyle = gr; skx.lineWidth = q.w;
+    skx.beginPath(); skx.moveTo(tx, ty); skx.lineTo(q.x, q.y); skx.stroke();
+    if (q.star && u > 0.55) {        // a hot fleck flaring at the end
+      const f = (1 - u) * 2.2 * al, L = 10 + 12 * f;
+      skx.strokeStyle = `rgba(255,248,225,${f})`; skx.lineWidth = 0.9;
+      skx.beginPath(); skx.moveTo(q.x - L, q.y); skx.lineTo(q.x + L, q.y); skx.moveTo(q.x, q.y - L); skx.lineTo(q.x, q.y + L); skx.stroke();
+      const g = skx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 7); g.addColorStop(0, `rgba(255,250,230,${f})`); g.addColorStop(1, 'rgba(255,250,230,0)');
+      skx.fillStyle = g; skx.fillRect(q.x - 7, q.y - 7, 14, 14);
+    }
   }
+  // warm cast of light on the paper (tinted, wide), then the glow, then the sharp streaks
+  tnx.globalCompositeOperation = 'source-over'; tnx.clearRect(0, 0, W, H); tnx.drawImage(sk, 0, 0);
+  tnx.globalCompositeOperation = 'source-in'; tnx.fillStyle = 'rgb(235,100,20)'; tnx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.9; ctx.filter = 'blur(18px)'; ctx.drawImage(tn, 0, 0); ctx.drawImage(tn, 0, 0);
+  ctx.globalAlpha = 0.8; ctx.filter = 'blur(3px)'; ctx.drawImage(tn, 0, 0);
+  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.9; ctx.filter = 'blur(3px)'; ctx.drawImage(sk, 0, 0);
+  ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.drawImage(sk, 0, 0); ctx.drawImage(sk, 0, 0);
   ctx.restore();
   return true;
 }

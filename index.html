@@ -886,7 +886,7 @@ p,dd,li,figcaption,.wsd,.pqd{text-wrap:pretty}
 </nav>
     <button type="button" id="v-prev" data-en="Previous" data-ko="이전">Previous</button>
     <button type="button" id="v-next" data-en="Next" data-ko="다음">Next</button>
-    <button type="button" id="v-bag" class="x">To take (0)</button>
+    <button type="button" id="v-bag" class="x">Cart (0)</button>
     <div class="vlang" role="group" aria-label="Language">
       <button type="button" data-l="en" aria-pressed="true">EN</button>
       <button type="button" data-l="ko" aria-pressed="false">KR</button>
@@ -1481,8 +1481,8 @@ function shopPage(){
   const merch=`<section class="xsec">${secHead(en?"Pieces":"결과물")}${filters}
     <ul class="xgrid">${list.map(p=>`<li><a href="#p-${p.id}"><span class="xsq${WIDE.has(p.id)?" wide":""}"><img src="${encodeURI(OBJ[p.id].src)}" alt="" loading="lazy">${p.hover?`<img class="xhov" src="${encodeURI(p.hover)}" alt="" loading="lazy">`:""}</span>
       <span class="xmeta"><b>${esc(L(p.name))}</b><span>${esc(L(p.fmt))}</span></span></a></li>`).join("")||`<li class="xnone">${L(S.none)}</li>`}</ul></section>`;
-  const bar=`<section class="xbar"><div><b>${L(B.bag)} (${bag.length})</b><span>${en?"Take what you want to see again. The list stays in this browser.":"다시 보고 싶은 건 챙겨 두세요. 목록은 이 브라우저에 남아요."}</span></div>
-    <button type="button" class="xbtn light" id="xbag">${en?"Open the list":"목록 열기"} →</button></section>`;
+  const bar=`<section class="xbar"><div><b>${L(B.bag)} (${bag.length})</b><span>${en?"Add what you want to see again. Your cart stays in this browser.":"다시 보고 싶은 작업은 장바구니에 담아 두세요. 장바구니는 이 브라우저에 남아요."}</span></div>
+    <button type="button" class="xbtn light" id="xbag">${en?"Open cart":"장바구니 열기"} →</button></section>`;
   const foot=`<footer class="xfoot">
     <div class="xlinks"><ul><li><a href="#work">${en?"Work":"작업"}</a></li><li><a href="#process">${en?"Process":"작업 과정"}</a></li><li><a href="#about">${en?"About":"소개"}</a></li><li><a href="#contact">${en?"Contact":"연락"}</a></li></ul>
       <ul><li><a href="https://instagram.com/keemoozeen" target="_blank" rel="noopener">Instagram</a></li><li><a href="mailto:1000000krw@yonsei.ac.kr">Email</a></li></ul></div>
@@ -1549,7 +1549,7 @@ function brandPage(b){
     <div class="abl">
       <h1 id="v-title">${esc(b.name)}</h1>
       <p class="abq">${esc(L(w.q))}</p>
-      <div class="abbtn"><button type="button" class="xbtn dark" data-take-all="${b.id}">${en?"Take all":"전부 챙기기"} +</button>${PROCESS[b.id]?`<a class="xbtn blue" href="#process-${b.id}">${en?"Process":"작업 과정"} ↗</a>`:""}</div>
+      <div class="abbtn"><button type="button" class="xbtn dark" data-take-all="${b.id}">${en?"Add all to cart":"전부 담기"} +</button>${PROCESS[b.id]?`<a class="xbtn blue" href="#process-${b.id}">${en?"Process":"작업 과정"} ↗</a>`:""}</div>
       <p class="abmeta">${[w.y0,L(w.cat),L(w.role),w.team?L(w.team):""].filter(Boolean).map(esc).join(" · ")}</p>
       ${secHead(en?"Pieces":"결과물")}
       <ul class="abgrid">${items.map(p=>`<li><a href="#p-${p.id}"><span class="xsq${WIDE.has(p.id)?" wide":""}"><img src="${encodeURI(OBJ[p.id].src)}" alt="" loading="lazy">${p.hover?`<img class="xhov" src="${encodeURI(p.hover)}" alt="" loading="lazy">`:""}</span><b>${esc(L(p.name))}</b><span>2026 · ${L(CATS[p.cat])}</span></a></li>`).join("")}</ul>
@@ -1615,10 +1615,10 @@ let bag=[],got=new Set();
 try{bag=JSON.parse(localStorage.getItem("nk-bag")||"[]");got=new Set(JSON.parse(localStorage.getItem("nk-got")||"[]"))}catch(e){}
 const saveBag=()=>{try{localStorage.setItem("nk-bag",JSON.stringify(bag));localStorage.setItem("nk-got",JSON.stringify([...got]))}catch(e){}};
 const B={
-  bag:["To take","챙길 것"],add:["Take it","챙기기"],added:["Taken","챙겼어요"],put:["Added to your list.","챙길 것에 담았어요."],
-  empty:["Nothing yet. Pick a piece and take it.","아직 챙긴 게 없어요. 작업을 골라 챙겨 보세요."],
-  tap:["Tap each one once you have it.","챙긴 건 눌러서 표시하세요."],
-  go:["Got everything. Leave now","다 챙겼어요. 지금 나가요"],wait:["Check everything off to leave","다 챙기면 나갈 수 있어요"],
+  bag:["Cart","장바구니"],add:["Add to cart","장바구니 담기"],added:["In your cart","담았어요"],put:["Added to your cart.","장바구니에 담았어요."],
+  empty:["Your cart is empty. Pick a piece and add it.","장바구니가 비어 있어요. 마음에 드는 작업을 담아 보세요."],
+  tap:["Tap each piece you want to buy.","구매할 작업을 눌러 선택하세요."],
+  go:["Buy now","구매하기"],wait:["Select every piece to check out","모두 선택하면 구매할 수 있어요"],
   rm:["Remove","빼기"],close:["Close","닫기"]
 };
 function bagCount(){const b=document.getElementById("v-bag");if(b)b.textContent=`${L(B.bag)} (${bag.length})`}

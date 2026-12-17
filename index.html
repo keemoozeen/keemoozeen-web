@@ -111,7 +111,8 @@ p,li,dd{text-wrap:pretty}
 :lang(ko) p,:lang(ko) li,:lang(ko) dd,:lang(ko) h1,:lang(ko) h2,:lang(ko) h3{word-break:keep-all;overflow-wrap:anywhere}
 .huge{margin:0 0 clamp(28px,4vw,56px);font-size:var(--t1);line-height:.9;letter-spacing:-.055em;font-weight:500}
 .kname{font-family:"Noto Sans KR","Inter Tight",sans-serif;letter-spacing:-.05em;line-height:1}
-.kname small{display:block;margin-top:.9em;font-family:"Arial Black","Arial Bold",Gadget,"Noto Sans KR",sans-serif;font-size:var(--t3);font-weight:900;letter-spacing:-.015em;line-height:1.2;color:var(--soft)}
+.kname{display:flex;align-items:baseline;justify-content:space-between;gap:.4em}
+.kname small{display:block;margin-top:0;font-family:"Arial Black","Arial Bold",Gadget,"Noto Sans KR",sans-serif;font-size:var(--t3);font-weight:900;letter-spacing:-.015em;line-height:1.2;color:var(--soft)}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(20px,3vw,48px);border-top:1px solid #000;padding-top:16px;margin-top:40px}
 .split:first-of-type{margin-top:0}
 .split>h2{margin:0;font-size:16px;letter-spacing:0}
@@ -1244,7 +1245,7 @@ const LESSONS=[
 ];
 function infoPage(){
   const en=lang==="en";
-  return `<h1 class="huge kname" id="v-title">김우진</h1>
+  return `<h1 class="huge kname" id="v-title">김우진<small>KEEMOOZEEN</small></h1>
   <section class="split">
     <h2>${en?"About":"소개"}</h2>
     <div>

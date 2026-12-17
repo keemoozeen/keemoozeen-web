@@ -1214,12 +1214,12 @@ function allPage(){
 }
 function procTabs(cur){
   const en=lang==="en";
-  return `<nav class="ptabs" aria-label="${en?"Projects":"프로젝트"}">${BRANDS.filter(b=>b.live&&PROCESS[b.id]).map(b=>`<a href="#process-${b.id}"${b.id===cur?' aria-current="page"':''}>${esc(en?(b.en||b.name):b.name)}</a>`).join("")}</nav>`;
+  return `<nav class="ptabs" aria-label="${en?"Projects":"프로젝트"}">${BRANDS.filter(b=>b.live&&PROCESS[b.id]).map(b=>`<a href="#process-${b.id}"${b.id===cur?' aria-current="page"':''}>${esc(b.name)}</a>`).join("")}</nav>`;
 }
 function processIndex(){
   const en=lang==="en",bs=BRANDS.filter(b=>b.live&&PROCESS[b.id]);
   return `<h1 class="huge" id="v-title">${en?"Process":"작업 과정"}</h1>
-  <ul class="pindex">${bs.map(b=>{const st=PROCESS[b.id];return `<li><a href="#process-${b.id}"><span class="pith"><img src="works/${b.id}/thumb.jpg" alt="" loading="lazy"></span><span class="pitx"><b>${esc(en?(b.en||b.name):b.name)}</b></span></a></li>`}).join("")}</ul>`;
+  <ul class="pindex">${bs.map(b=>{const st=PROCESS[b.id];return `<li><a href="#process-${b.id}"><span class="pith"><img src="works/${b.id}/thumb.jpg" alt="" loading="lazy"></span><span class="pitx"><b>${esc(b.name)}</b></span></a></li>`}).join("")}</ul>`;
 }
 function processPage(b){
   const en=lang==="en",st=PROCESS[b.id]||[],lead=PLEAD[b.id],items=PRODUCTS.filter(p=>p.brand===b.id);
